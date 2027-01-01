@@ -32,7 +32,7 @@ Nothing leaves your Mac. The history holds the titles of your Claude Code conver
 
 ## The bug that started it
 
-During sleep, macOS stops the fans and limits the power of the processor for its short wake-ups. One day a Mac crashed, restarted, and fell asleep at the login screen. This mode stayed on after the login: fans stopped and about 8 W instead of 50, for days. Mouline recognises it: the Mac is awake and its power limited, yet no fan is asked to turn.
+During sleep, macOS stops the fans and limits the power of the processor for its short wake-ups. One day a Mac crashed, restarted, and fell asleep at the login screen. This mode stayed on after the login: fans stopped and about 8 W instead of 50, for days, until the next restart. Mouline recognises it: the Mac is awake and its power limited, yet no fan is asked to turn.
 
 macOS keeps the history that showed it, readable without special rights: `/private/var/db/powerlog/Library/BatteryLife`, tables `SMC_InstantKeyValues` and `SMC_InstantLookUpTable` (`F0Ac` fan, `xPPT` limit in watts, `TCMz` temperature).
 

@@ -20,7 +20,7 @@ public enum Guide {
         - `stuckInSleepMode`: macOS stopped the fans and limits the power, as it does during sleep, and by mistake it stays that way.
           It is felt under load. With little to do, a core still reaches its full speed, and macOS ends up lifting the limit:
           the state then reads `normal` until the next load. Only a `fanTargetRPM` above 0 shows that it is over.
-          What should end it: restart, and type the password right away so that the Mac does not fall asleep at the login screen.
+          What ended it the one time it was seen: a restart. Type the password right away, so that the Mac does not fall asleep at the login screen.
         - `hot`: macOS slows the Mac down to cool it.
         - `memoryFull`: macOS reports critical memory pressure.
         - `busy`: nearly all allowed cores are busy, or twice as many programs as cores are waiting.
