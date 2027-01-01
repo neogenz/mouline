@@ -46,7 +46,7 @@ public enum Guide {
           - `conversation`: session id of the Claude Code conversation, absent for the others. Its transcript is `~/.claude*/projects/*/<id>.jsonl`, until Claude Code deletes it.
           - `folder`: where the conversation or the tool was opened, absent for apps
           - `cores`: cores used on average. Times `seconds`, divided by 3600: core-hours.
-          - `memoryGB`: memory held, even what macOS compressed or moved to disk, so the sum can exceed `memoryUsedGB`. Unknown for the programs of the system.
+          - `memoryGB`: memory held, even what macOS compressed or moved to disk, so the sum can exceed `memoryUsedGB`. Also 0 when macOS does not tell: programs of another account, such as `WindowServer`.
           - `programs`: the same for each program it started, with the script (`node vitest`) and the folder it worked in.
             `ended commands` lasted less than ten seconds or so: macOS only keeps their total. `small programs`: less than 0.05 core and 1 GB each.
             `kernel and unnamed`: the kernel, and programs of the system that ended.

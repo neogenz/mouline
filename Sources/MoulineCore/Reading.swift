@@ -63,7 +63,7 @@ public enum Verdict: String, CaseIterable, Codable, Sendable {
             // macOS always starts the fans before it limits the power, unless it is stuck in the mode it uses during sleep.
             // Checked against its own history on an M1 Max: 0 of 2,825 healthy readings, 10,503 of 10,600 once stuck.
             if isAwake, reading.fanTargetRPM == 0, reading.isPowerLimited { .stuckInSleepMode }
-            // macOS often announces heat without slowing anything down: the measured speed decides.
+            // macOS often announces heat without slowing anything down: the measured speed decides. 85 % is a guess: check it on a Mac that is really hot.
             else if isAwake, reading.heatLevel >= 2, (reading.speedGHz ?? 0) < 0.85 * (reading.fullSpeedGHz ?? .infinity) { .hot }
             else if reading.memoryPressure >= 4 { .memoryFull }
             else if reading.busyCores >= 0.85 * Double(reading.allowedCores) || reading.loadAverage >= 2 * Double(reading.totalCores) { .busy }

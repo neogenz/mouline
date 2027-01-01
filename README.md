@@ -16,7 +16,7 @@ It recognises five states: macOS slows the Mac down by mistake (see below), macO
 
 You need a Mac with Apple silicon, macOS 26 and Xcode with Swift 6.2. `./install.sh` builds, signs and copies the app to `~/Applications`.
 
-The app speaks English and French. It has only been tried on a MacBook Pro M1 Max: on another chip, a sensor with another name shows `?`.
+The app speaks English and French. It has only been tried on a MacBook Pro M1 Max: on another chip, a sensor with another name shows `?`. Only the conversations of Claude Code are told apart: another AI agent counts as an app or a tool.
 
 ## Ask an AI agent what slowed your Mac down
 
