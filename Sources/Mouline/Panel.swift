@@ -121,27 +121,33 @@ private struct Consumers: View {
 
 private struct Curves: View {
     let model: Model
+    @AppStorage("period") private var period = Model.periods.last!
 
     var body: some View {
-        let points = points(model.readings)
+        let readings = model.readings(over: period)
+        // The curves are about 300 points wide: more readings than that are averaged.
+        let points = points(readings, every: period / 288)
         let cores = Double(model.current?.totalCores ?? 1)
         let fullSpeed = model.current?.fullSpeedGHz ?? points.compactMap(\.speedGHz).max() ?? 1
         VStack(alignment: .leading, spacing: 12) {
-            curve(Texts.speed, points, { $0.speedGHz }, { $0.speedGHz }, maximum: fullSpeed, showsHours: false)
-            curve(Texts.busyCores, points, { $0.busyCores }, { $0.busyCores }, maximum: cores, showsHours: true)
+            Picker(Texts.period, selection: $period) {
+                ForEach(Model.periods, id: \.self) { Text(Texts.duration($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            curve(Texts.speed, readings, points, { $0.speedGHz }, { $0.speedGHz }, maximum: fullSpeed, showsHours: false)
+            curve(Texts.busyCores, readings, points, { $0.busyCores }, { $0.busyCores }, maximum: cores, showsHours: true)
         }
     }
 
     private func curve(
-        _ title: String, _ points: [Point], _ value: @escaping (Point) -> Double?, _ hoveredValue: @escaping (Reading) -> Double?,
-        maximum: Double, showsHours: Bool
+        _ title: String, _ readings: ArraySlice<Reading>, _ points: [Point], _ value: @escaping (Point) -> Double?,
+        _ hoveredValue: @escaping (Reading) -> Double?, maximum: Double, showsHours: Bool
     ) -> some View {
-        let end = model.readings.last?.date ?? .now
-        let start = end - 86_400
-        let restarts = restarts(model.readings.map(\.bootDate), since: start)
-        // An hour too close to an edge would be cut.
-        let midnight = Calendar.current.startOfDay(for: start)
-        let hours = stride(from: 0, to: 48, by: 6).map { midnight + Double($0) * 3600 }.filter { $0 > start + 3600 && $0 < end - 3600 }
+        let end = readings.last?.date ?? .now
+        let start = end - period
+        let restarts = restarts(readings.map(\.bootDate), since: start)
+        let hour = Date.FormatStyle(locale: Texts.locale).hour()
         return VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 12, weight: .semibold))
             Chart {
@@ -158,13 +164,15 @@ private struct Curves: View {
                     RuleMark(x: .value("Time", date))
                         .foregroundStyle(Palette.secondary)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                        .annotation(position: .top, alignment: .center, spacing: 2, overflowResolution: .init(x: .fit, y: .disabled)) {
+                        .annotation(position: date > end - period / 3 ? .leading : .trailing, alignment: .bottom, spacing: 6) {
                             if !showsHours { Text(Texts.restart).font(.system(size: 11)).foregroundStyle(Palette.secondary) }
                         }
                 }
             }
             .chartXScale(domain: start...end)
             .chartYScale(domain: 0...maximum)
+            // Hides what comes before the period, without cutting the thickness of a line at the top.
+            .chartPlotStyle { $0.mask { Rectangle().padding(.vertical, -2) } }
             .chartYAxis {
                 AxisMarks(values: [0, maximum]) { value in
                     AxisGridLine().foregroundStyle(Palette.stroke)
@@ -179,9 +187,9 @@ private struct Curves: View {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: hours) { _ in
+                AxisMarks(values: ticks(over: period, until: end)) { _ in
                     if showsHours {
-                        AxisValueLabel(format: .dateTime.hour().locale(Texts.locale), anchor: .top).foregroundStyle(Palette.secondary)
+                        AxisValueLabel(format: period > 3600 ? hour : hour.minute(), anchor: .top).foregroundStyle(Palette.secondary)
                     }
                 }
             }
@@ -192,13 +200,13 @@ private struct Curves: View {
                         guard case .active(let location) = phase, let plot = proxy.plotFrame,
                             let date: Date = proxy.value(atX: location.x - geometry[plot].minX)
                         else { return model.hovered = nil }
-                        model.hovered = model.readings.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+                        model.hovered = readings.filter { $0.date >= start }.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
                     }
                 }
             }
             .frame(height: showsHours ? 72 : 56)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Texts.chartSpoken(title, points.compactMap(value)))
+            .accessibilityLabel(Texts.chartSpoken(title, period, points.filter { $0.date >= start }.compactMap(value)))
         }
     }
 }
@@ -211,7 +219,8 @@ private struct HoverMark: View {
     let geometry: GeometryProxy
 
     var body: some View {
-        if let reading = model.hovered, let plot = proxy.plotFrame, let x = proxy.position(forX: reading.date) {
+        // Under a pointer that stays still, the hovered reading ends up leaving the period: x is then negative.
+        if let reading = model.hovered, let plot = proxy.plotFrame, let x = proxy.position(forX: reading.date), x >= 0 {
             let frame = geometry[plot]
             Rectangle().fill(Palette.secondary).frame(width: 1, height: frame.height).position(x: frame.minX + x, y: frame.midY)
             if let value = value(reading), let y = proxy.position(forY: value) {

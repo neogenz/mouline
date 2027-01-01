@@ -304,9 +304,34 @@ private func reading(_ change: (inout Reading) -> Void = { _ in }) -> Reading {
 
 @Test func curvesAverageAndBreakAtHoles() {
     let list = [(0.0, 1.0), (60, 3), (300, 2), (3600, 4)].map { offset, busy in reading { $0.date += offset; $0.busyCores = busy } }
-    let result = points(list)
+    let result = points(list, every: 300)
     #expect(result.map(\.busyCores) == [2, 2, 4])
     #expect(result.map(\.segment) == [0, 0, 1])
+    let close = points([0, 5, 105, 300].map { offset in reading { $0.date += offset } }, every: 1)
+    #expect(close.map(\.segment) == [0, 0, 0, 1], "100 seconds apart on a busy Mac, then a real hole")
+    let restart = points([(0.0, 0.0), (64, 2), (192, 600)].map { offset, boot in reading { $0.date += offset; $0.bootDate += boot } }, every: 1)
+    #expect(restart.map(\.segment) == [0, 0, 1], "a restart is a hole, however short")
+}
+
+@Test func aLiveReadingReplacesTheSavedOneBesideIt() {
+    func at(_ offsets: [Double]) -> [Reading] { offsets.map { offset in reading { $0.date += offset } } }
+    #expect(merge(at([0, 64, 128, 192]), at([60, 65, 190, 195])) == at([0, 60, 65, 128, 190, 195]), "the panel was closed for two minutes")
+}
+
+@Test func curvesStartAtTheEdgeOfThePeriod() {
+    let list = [0, 60, 120, 180].map { offset in reading { $0.date += offset } }
+    #expect(recent(list, over: 100) == list[1...], "one reading more than the period holds")
+    #expect(recent(list, over: 3600) == list[...] && recent([], over: 100).isEmpty)
+}
+
+@Test func roundTimesAreWrittenUnderTheCurves() {
+    func times(_ period: TimeInterval) -> [Double] { ticks(over: period, until: noon + 160).map { $0.timeIntervalSince(noon) / 60 } }
+    #expect(times(300) == [-1, 0, 1, 2])
+    #expect(times(1800) == [-20, -10, 0])
+    #expect(times(3600) == [-45, -30, -15])
+    #expect(times(6 * 3600) == [-240, -120])
+    #expect(times(12 * 3600) == [-540, -360, -180])
+    #expect(times(86_400) == [-1080, -720, -360])
 }
 
 @Test func onlyRealRestartsAreMarked() {

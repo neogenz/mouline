@@ -10,7 +10,11 @@ final class Model {
     /// The reading shown by the panel: the hovered one, else the latest.
     var hovered: Reading?
     private(set) var failure: String?
-    private var live: Reading?
+    /// The readings of the open panel over the shortest period, never saved.
+    private var live: [Reading] = []
+
+    /// The periods of the curves, in seconds.
+    static let periods: [TimeInterval] = [300, 1800, 3600, 21_600, 43_200, 86_400]
 
     private nonisolated static let day: TimeInterval = 86_400
 
@@ -18,7 +22,12 @@ final class Model {
         self.history = history
     }
 
-    var current: Reading? { [readings.last, live].compactMap { $0 }.max { $0.date < $1.date } }
+    var current: Reading? { [readings.last, live.last].compactMap { $0 }.max { $0.date < $1.date } }
+
+    /// What the curves show. The live readings only fit in the shortest period: in the others, they would pile up at the end.
+    func readings(over period: TimeInterval) -> ArraySlice<Reading> {
+        recent(period > Self.periods[0] ? readings : merge(readings, live), over: period)
+    }
 
     func load() async {
         let history = history
@@ -55,7 +64,8 @@ final class Model {
         hovered = nil
         let reader = Reader()
         while let reading = try? await reader.read() {
-            live = reading
+            live.removeAll { $0.date < reading.date - Self.periods[0] }
+            live.append(reading)
             try? await Task.sleep(for: .seconds(5))
         }
     }

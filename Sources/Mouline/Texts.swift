@@ -76,6 +76,7 @@ enum Texts {
     static let memory = say("Memory", "Mémoire")
     static let consumers = say("Who is computing", "Qui calcule")
     static let coresColumn = say("Cores", "Cœurs")
+    static let period = say("Period", "Période")
     static let restart = say("Restart", "Redémarrage")
     static let openAtLogin = say("Open at login", "Ouvrir au démarrage")
     static let options = "Options"
@@ -103,10 +104,12 @@ enum Texts {
     static func time(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.wide).hour().minute().locale(locale)).capitalized(with: locale)
     }
-    static func chartSpoken(_ title: String, _ values: [Double]) -> String {
+    static func duration(_ seconds: Double) -> String { seconds < 3600 ? "\(number(seconds / 60, 0)) min" : "\(number(seconds / 3600, 0)) h" }
+    static func chartSpoken(_ title: String, _ seconds: Double, _ values: [Double]) -> String {
         guard let low = values.min(), let high = values.max(), let last = values.last else { return title }
+        let period = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
         return say(
-            "\(title) over 24 hours: from \(number(low)) to \(number(high)), \(number(last)) at the end.",
-            "\(title) sur 24 heures : de \(number(low)) à \(number(high)), \(number(last)) à la fin.")
+            "\(title) over \(period): from \(number(low)) to \(number(high)), \(number(last)) at the end.",
+            "\(title) sur \(period) : de \(number(low)) à \(number(high)), \(number(last)) à la fin.")
     }
 }

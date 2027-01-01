@@ -81,28 +81,48 @@ public struct History: Sendable {
     }
 }
 
-/// A point of the curves: the average of a few minutes.
+/// The saved readings and the live ones. A saved one averages a minute: next to a live one, it would draw a dip or a peak that never was.
+public func merge(_ saved: [Reading], _ live: [Reading]) -> [Reading] {
+    let alone = saved.filter { reading in !live.contains { abs($0.date.timeIntervalSince(reading.date)) < 10 } }
+    return (alone + live).sorted { $0.date < $1.date }
+}
+
+/// The readings of a period that ends with the last one, and the one just before, so that the curves start at the edge.
+public func recent(_ readings: [Reading], over period: TimeInterval) -> ArraySlice<Reading> {
+    guard let end = readings.last?.date, let first = readings.firstIndex(where: { $0.date >= end - period }) else { return [] }
+    return readings[max(0, first - 1)...]
+}
+
+/// A point of the curves: the average of a short time.
 public struct Point: Equatable, Sendable {
     public let date: Date
     public let speedGHz: Double?
     public let busyCores: Double
-    /// Changes after each hole, so that two periods without readings in between are not joined.
+    /// Changes after each hole and each restart, so that the curves are not joined over them.
     public let segment: Int
 }
 
-public func points(_ readings: [Reading], every step: TimeInterval = 300) -> [Point] {
+public func points(_ readings: some Sequence<Reading>, every step: TimeInterval) -> [Point] {
     let groups = Dictionary(grouping: readings) { ($0.date.timeIntervalSince1970 / step).rounded(.down) }
     var segment = 0
-    var last: Double?
+    var last: (slot: Double, bootDate: Date)?
     return groups.sorted { $0.key < $1.key }.map { slot, group in
-        if let last, slot - last > 2 { segment += 1 }
-        last = slot
+        // A very busy Mac can leave 100 seconds between two readings: this is not a hole.
+        if let last, (slot - last.slot) * step > max(2 * step, 150) || group[0].bootDate > last.bootDate + 60 { segment += 1 }
+        last = (slot, group[0].bootDate)
         let speeds = group.compactMap(\.speedGHz)
         return Point(
             date: Date(timeIntervalSince1970: (slot + 0.5) * step),
             speedGHz: speeds.isEmpty ? nil : speeds.reduce(0, +) / Double(speeds.count),
             busyCores: group.map(\.busyCores).reduce(0, +) / Double(group.count), segment: segment)
     }
+}
+
+/// The round times to write under the curves. One too close to an edge would be cut.
+public func ticks(over period: TimeInterval, until end: Date) -> [Date] {
+    let start = end - period, midnight = Calendar.current.startOfDay(for: start)
+    let step = [60, 600, 900, 7200, 10_800].first { period / $0 <= 5 } ?? 21_600
+    return stride(from: midnight, to: end, by: step).filter { $0 > start + period / 12 && $0 < end - period / 12 }
 }
 
 /// The restarts after `start`, from the start dates seen in readings. macOS moves that date by a few seconds on its own: this is not a restart.
