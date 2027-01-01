@@ -212,6 +212,21 @@ private func reading(_ change: (inout Reading) -> Void = { _ in }) -> Reading {
         #expect(history.readings(since: noon - 60, until: noon) == [reading(), reading()], "one file per day, compressed or not")
     }
 
+    @Test func linesOfTheFirstVersionAreStillRead() throws {
+        // Macs keep such lines for good: if this fails, correct the code, never these lines.
+        let states = ["stuckInSleepMode", "hot", "memoryFull", "busy", "normal"]
+        let lines = states.map {
+            #"{"allowedCores":8,"bootDate":"2026-01-14T09:45:07+01:00","busyCores":6.35,"chipCelsius":66.3,"consumers":[{"conversation":"abc","cores":4,"folder":"~/site","memoryGB":2.5,"name":"Website","programs":[{"cores":4,"folder":"~/site","memoryGB":2.5,"name":"node vitest"}]}],"date":"2026-01-20T12:00:00+01:00","fanRPM":0,"fanTargetRPM":0,"fullSpeedGHz":3.23,"heatLevel":2,"loadAverage":52.5,"memoryPressure":1,"memoryUsedGB":21,"powerLimitWatts":7.6,"seconds":60,"speedGHz":1.06,"swapUsedGB":6.7,"totalCores":10,"verdict":"\#($0)"}"#
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(lines.joined(separator: "\n").utf8).write(to: folder.appending(path: "2026-01-20.jsonl"))
+        let read = history.readings(since: noon - 86_400, until: noon + 86_400)
+        #expect(read.map(\.verdict.rawValue) == states)
+        let old = try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as! [String: NSObject]
+        let new = try JSONSerialization.jsonObject(with: History.encoder().encode(#require(read.first))) as! [String: NSObject]
+        for (field, value) in old where !["date", "bootDate"].contains(field) { #expect(new[field] == value, "\(field)") }
+    }
+
     @Test func guideDescribesEveryField() throws {
         history.writeGuide(command: "/A/Mouline")
         let guide = try String(contentsOf: folder.appending(path: "README.md"), encoding: .utf8)
@@ -219,7 +234,7 @@ private func reading(_ change: (inout Reading) -> Void = { _ in }) -> Reading {
         let consumer = Reading.Consumer(name: "a", conversation: "b", folder: "c", cores: 1, memoryGB: 1, programs: [.init(name: "d", folder: "e", cores: 1, memoryGB: 1)])
         let line = try JSONSerialization.jsonObject(with: History.encoder().encode(reading { $0.consumers = [consumer] })) as! [String: Any]
         for field in Set(line.keys).union((line["consumers"] as! [[String: Any]])[0].keys) { #expect(guide.contains("`\(field)`"), "\(field)") }
-        for verdict in ["stuckInSleepMode", "hot", "memoryFull", "busy", "normal"] { #expect(guide.contains("- `\(verdict)`")) }
+        for verdict in Verdict.allCases { #expect(guide.contains("- `\(verdict.rawValue)`")) }
     }
 
     @Test func onlyRunningConversationsAreNamed() throws {

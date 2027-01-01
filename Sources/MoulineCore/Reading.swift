@@ -55,7 +55,7 @@ func rounded(_ value: Double) -> Double { (value * 100).rounded() / 100 }
 func gigabytes(_ bytes: Int64) -> Double { rounded(Double(bytes) / 1_073_741_824) }
 
 /// Why the Mac is slow, worst cause first.
-public enum Verdict: String, Codable, Sendable {
+public enum Verdict: String, CaseIterable, Codable, Sendable {
     case stuckInSleepMode, hot, memoryFull, busy, normal
 
     public init(_ reading: Reading, isAwake: Bool = true) {
