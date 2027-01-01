@@ -134,6 +134,8 @@ private struct Curves: View {
                 ForEach(Model.periods, id: \.self) { Text(Texts.duration($0)).tag($0) }
             }
             .pickerStyle(.segmented)
+            // At the regular size, a click makes the control wider than the panel, and everything shifts until the next reading.
+            .controlSize(.small)
             .labelsHidden()
             curve(Texts.speed, readings, points, { $0.speedGHz }, { $0.speedGHz }, maximum: fullSpeed, showsHours: false)
             curve(Texts.busyCores, readings, points, { $0.busyCores }, { $0.busyCores }, maximum: cores, showsHours: true)
