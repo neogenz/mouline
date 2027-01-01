@@ -6,6 +6,7 @@
 - Draw the picture of `README.md` from invented readings, never from a real history.
 - Never rename or remove a field or a state of the history. Make a new field optional, and describe it in `Sources/MoulineCore/Guide.swift`.
 - Give each new rule of the code a test, and break the rule once to see that test fail.
+- Click each new control in the open app, started with `--history <folder>` to leave the real history alone: a picture from `--capture` does not show what a click moves.
 - Add no dependency: use only what macOS and Swift provide.
 - Write each text of the app in English and French, in `Sources/Mouline/Texts.swift`.
 - Pass the gates of `aidd_docs/memory/coding-assertions.md`.
